@@ -45,6 +45,34 @@ def _res_text(ohm: int) -> str:
     return L(f"{ohm / 1000:g} كيلو أوم", f"{ohm / 1000:g} kΩ")
 
 
+def _media_row(dlg: QDialog, ctx, current: str | None) -> tuple[QHBoxLayout, QLineEdit]:
+    """Picture/video picker shared by the question dialogs. The chosen file is copied into data/images."""
+    import uuid
+
+    field = QLineEdit(current or "")
+    field.setPlaceholderText(L("صورة تظهر كبيرة مع السؤال (اختياري)", "Picture or video shown above the question (optional)"))
+    field.setReadOnly(True)
+
+    def pick() -> None:
+        path, _ = QFileDialog.getOpenFileName(dlg, L("اختيار صورة", "Choose a picture or video"), "", "Media (*.png *.jpg *.jpeg *.gif *.bmp *.webp *.mp4 *.mov *.m4v *.avi *.mkv *.webm)")
+        if path:
+            dest_dir = ctx.data_dir / "images"
+            dest_dir.mkdir(parents=True, exist_ok=True)
+            dest = dest_dir / f"{uuid.uuid4().hex[:8]}_{Path(path).name}"
+            shutil.copy2(path, dest)
+            field.setText(dest.name)
+
+    pick_btn = QPushButton(L("اختيار صورة…", "Choose picture/video…"))
+    pick_btn.clicked.connect(pick)
+    clr = QPushButton(L("بدون صورة", "None"))
+    clr.clicked.connect(lambda: field.setText(""))
+    row = QHBoxLayout()
+    row.addWidget(field, 1)
+    row.addWidget(pick_btn)
+    row.addWidget(clr)
+    return row, field
+
+
 class ArrangeQuestionDialog(QDialog):
     """Teacher types the sentence in the correct order; word k is written on plate k (fixed firmware key)."""
 
@@ -81,6 +109,8 @@ class ArrangeQuestionDialog(QDialog):
         form.addRow(L("الجملة الصحيحة", "Correct sentence"), srow)
         form.addRow(L("الوقت (عند تفعيل المؤقت)", "Time (when the timer is on)"), self.time)
         form.addRow(L("النقاط", "Points"), self.points)
+        img_row, self.image = _media_row(self, ctx, q.image_path)
+        form.addRow(L("الصورة", "Picture / video"), img_row)
         lay.addLayout(form)
 
         box = QGroupBox(L("الكلمات بالترتيب الصحيح — اكتب كل كلمة على البطاقة المقابلة لها", "Words in the correct order — write each word on its plate"))
@@ -130,6 +160,7 @@ class ArrangeQuestionDialog(QDialog):
         words = [self.table.item(r, 1).text().strip() for r in range(self.table.rowCount())]
         q = self.q
         q.qtype = "arrange"
+        q.image_path = self.image.text().strip() or None
         q.code = self.code.text().strip()
         q.prompt = {"ar": self.prompt.text().strip() or DEFAULT_PROMPT}
         q.options = [Option(str(i + 1), {"ar": w}) for i, w in enumerate(words)]
@@ -194,17 +225,7 @@ class ChoiceQuestionDialog(QDialog):
         self.expl.setPlaceholderText(L("اختياري: شرح قصير يظهر بعد الإجابة", "Optional: short explanation shown after the answer"))
         form.addRow(L("الوقت (عند تفعيل المؤقت)", "Time (when the timer is on)"), self.time)
         form.addRow(L("الشرح", "Explanation"), self.expl)
-        img_row = QHBoxLayout()
-        self.image = QLineEdit(q.image_path or "")
-        self.image.setPlaceholderText(L("صورة تظهر كبيرة مع السؤال (اختياري)", "Picture or video shown above the question (optional)"))
-        self.image.setReadOnly(True)
-        pick = QPushButton(L("اختيار صورة…", "Choose picture/video…"))
-        pick.clicked.connect(self._pick_image)
-        clr = QPushButton(L("بدون صورة", "None"))
-        clr.clicked.connect(lambda: self.image.setText(""))
-        img_row.addWidget(self.image, 1)
-        img_row.addWidget(pick)
-        img_row.addWidget(clr)
+        img_row, self.image = _media_row(self, ctx, q.image_path)
         form.addRow(L("الصورة", "Picture / video"), img_row)
         bb = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
         bb.button(QDialogButtonBox.Save).setText(L("حفظ", "Save"))
@@ -212,17 +233,6 @@ class ChoiceQuestionDialog(QDialog):
         bb.accepted.connect(self._save)
         bb.rejected.connect(self.reject)
         form.addRow(bb)
-
-    def _pick_image(self) -> None:
-        import uuid
-
-        path, _ = QFileDialog.getOpenFileName(self, L("اختيار صورة", "Choose a picture or video"), "", "Media (*.png *.jpg *.jpeg *.gif *.bmp *.webp *.mp4 *.mov *.m4v *.avi *.mkv *.webm)")
-        if path:
-            dest_dir = self.ctx.data_dir / "images"
-            dest_dir.mkdir(parents=True, exist_ok=True)
-            dest = dest_dir / f"{uuid.uuid4().hex[:8]}_{Path(path).name}"
-            shutil.copy2(path, dest)
-            self.image.setText(dest.name)
 
     def _save(self) -> None:
         q = self.q
