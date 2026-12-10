@@ -10,7 +10,7 @@ from PyInstaller.utils.hooks import collect_submodules
 HERE = Path(SPECPATH)            # desktop/packaging
 DESKTOP = HERE.parent            # desktop
 ROOT = DESKTOP.parent            # repository root
-APP_VERSION = "0.1.0"
+APP_VERSION = "0.2.0"
 
 datas = [
     (str(ROOT / "sample_data"), "sample_data"),

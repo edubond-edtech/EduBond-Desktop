@@ -39,7 +39,7 @@ jobs:
           if (-not (Get-Command iscc -ErrorAction SilentlyContinue)) { choco install innosetup -y --no-progress }
           $iscc = (Get-Command iscc -ErrorAction SilentlyContinue).Source
           if (-not $iscc) { $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
-          $ver = "0.1.0"
+          $ver = "0.2.0"
           if ($env:GITHUB_REF_TYPE -eq "tag") { $ver = $env:GITHUB_REF_NAME.TrimStart("v") }
           Write-Host "Inno Setup compiler: $iscc  version: $ver"
           & $iscc "/DAppVersion=$ver" packaging/edukit.iss
